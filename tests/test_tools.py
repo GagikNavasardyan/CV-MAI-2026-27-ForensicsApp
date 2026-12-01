@@ -87,7 +87,9 @@ from forensics_app.tools.registry import ToolRegistry
 from forensics_app.tools.split_channel import SplitChannelTool
 from forensics_app.tools.swap_channels import swap_channels
 from forensics_app.tools.unet_segmentation import (
+    UnetModel,
     class_dice,
+    class_shares,
     dice,
     mask_path_for,
     read_ground_truth as read_tray_mask,
@@ -727,24 +729,30 @@ class ToolTests(unittest.TestCase):
         self.assertEqual(mask_path_for(Path("TrayDataset", "XTest", "1005a.jpg")),
                          Path("TrayDataset", "yTest", "1005a.png"))
         self.assertIsNone(mask_path_for(Path("img", "coffee.png")))
+        all_classes = UnetModel(Path("m.onnx"), {"classes": [f"c{k}" for k in range(43)]}, None)
+        three_classes = UnetModel(Path("m.onnx"), {"classes": ["background", "tray", "food"]}, None)
+        self.assertEqual(len(all_classes.colors), 43)
+        self.assertEqual((all_classes.first_food, three_classes.first_food), (5, 2))
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "mask.png"
             Image.fromarray(np.array([[0, 1, 5], [42, 2, 1]], dtype=np.uint8)).save(path)
-            truth = read_tray_mask(path, (3, 2))
-        # Background (also cutlery = 2) → 0, tray → 1, food (5 and up) → 2.
-        self.assertEqual(truth.tolist(), [[0, 1, 2], [2, 0, 1]])
-        self.assertIsNone(read_tray_mask(Path(folder) / "missing.png", (3, 2)))
-        prediction = np.array([[0, 2, 2], [2, 0, 1]])
-        self.assertAlmostEqual(dice(prediction == 2, truth == 2), 2 * 2 / (3 + 2))
+            truth = read_tray_mask(path, (3, 2), all_classes.mask_lookup())
+            merged = read_tray_mask(path, (3, 2), three_classes.mask_lookup())
+        self.assertEqual(truth.tolist(), [[0, 1, 5], [42, 2, 1]])  # every mask class is a model class
+        # 3 classes: background (also cutlery = 2) → 0, tray → 1, food (5 and up) → 2.
+        self.assertEqual(merged.tolist(), [[0, 1, 2], [2, 0, 1]])
+        binary = UnetModel(Path("m.onnx"), {"classes": ["not food", "food"]}, None)
+        self.assertEqual(binary.mask_lookup()[[0, 1, 2, 5, 42]].tolist(), [0, 0, 0, 1, 1])
+        self.assertIsNone(read_tray_mask(Path(folder) / "missing.png", (3, 2), all_classes.mask_lookup()))
         self.assertEqual(dice(np.zeros((2, 2), bool), np.zeros((2, 2), bool)), 1.0)
-        classes = ["background", "tray", "food"]
-        scores = class_dice(prediction, truth, classes)
-        self.assertEqual(list(scores), classes)
-        for name, expected in zip(classes, (1.0, 2 * 1 / (1 + 2), 0.8)):
-            self.assertAlmostEqual(scores[name], expected)
+        prediction = np.array([[0, 1, 5], [5, 2, 1]])  # 42 taken for 5
+        scores = class_dice(prediction, truth, all_classes.classes)
+        self.assertEqual(scores, {"c1": 1.0, "c0": 1.0, "c2": 1.0, "c5": 2 * 1 / (1 + 2), "c42": 0.0})
+        self.assertEqual(list(class_shares(prediction, all_classes.classes, 5)), ["c5"])
         image = Image.new("RGB", (3, 2))
-        self.assertEqual(show_segmentation(image, prediction, classes, truth).mode, "RGB")
-        self.assertEqual(show_segmentation(image, prediction, classes).mode, "RGB")
+        colors = all_classes.colors
+        self.assertEqual(show_segmentation(image, prediction, all_classes.classes, colors, truth).mode, "RGB")
+        self.assertEqual(show_segmentation(image, prediction, all_classes.classes, colors).mode, "RGB")
 
     def test_registry_rejects_duplicate_ids(self) -> None:
         with self.assertRaises(ValueError):

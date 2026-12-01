@@ -76,11 +76,16 @@ come from and keep paths configurable.
    `yTrain`, `XTest` and `yTest`.
 2. Install the ONNX exporter in the `.venv` (only the notebook needs it):  
    `uv pip install --python .venv/Scripts/python.exe onnx onnxscript`
-3. Run [notebooks/set11_1_train_unet.ipynb](notebooks/set11_1_train_unet.ipynb) with the `.venv` kernel (about a minute  
-   on a laptop GPU). It trains a small U-Net on 3 classes: background (mask classes 0, 2, 3, 4: background, cutlery,  
-   form, straw), tray (mask class 1) and food (mask classes from 5 on), and saves `tray_food_unet.pt`,  
-   `tray_food_unet.onnx` and `tray_food_unet_passport.json` in `models/`.
-4. In the app, open a tray image and choose **Deep learning → U-Net segmentation**. Each pixel takes the most probable  
-   class. It shows the original image, the segmentation mask and the mask overlaid on the image; on a dataset image  
+3. Train the three models, each with its notebook and the `.venv` kernel (1 to 4 minutes each on a laptop GPU); each  
+   saves `tray_unet_<model>.pt`, `.onnx` and `_passport.json` in `models/`:
+   - [set11_1_train_unet_binary.ipynb](notebooks/set11_1_train_unet_binary.ipynb): food vs. not food (mask classes  
+     from 5 on are food), as the course notebook.
+   - [set11_1_train_unet_3classes.ipynb](notebooks/set11_1_train_unet_3classes.ipynb): background (mask classes 0, 2,  
+     3, 4: background, cutlery, form, straw), tray and food, the course notebook's multi-class exercise.
+   - [set11_1_train_unet_43classes.ipynb](notebooks/set11_1_train_unet_43classes.ipynb): all 43 classes of the  
+     dataset (background, tray, cutlery, form, straw and 38 foods and drinks), with a colour for each.
+4. In the app, open a tray image, choose **Deep learning → U-Net segmentation** and pick the model (the ones not  
+   trained yet are disabled). Each pixel takes the most probable class. It shows the original image, the segmentation  
+   mask and the mask overlaid on the image, with a legend of the classes found; on a dataset image  
    (`XTest/<name>.jpg`) it also reads the mask (`yTest/<name>.png`) and shows the ground truth and the Dice  
    coefficient of each class.
