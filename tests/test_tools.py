@@ -87,9 +87,10 @@ from forensics_app.tools.registry import ToolRegistry
 from forensics_app.tools.split_channel import SplitChannelTool
 from forensics_app.tools.swap_channels import swap_channels
 from forensics_app.tools.unet_segmentation import (
+    class_dice,
     dice,
     mask_path_for,
-    read_ground_truth as read_food_mask,
+    read_ground_truth as read_tray_mask,
     show_segmentation,
 )
 
@@ -728,16 +729,22 @@ class ToolTests(unittest.TestCase):
         self.assertIsNone(mask_path_for(Path("img", "coffee.png")))
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "mask.png"
-            Image.fromarray(np.array([[0, 1, 5], [42, 4, 6]], dtype=np.uint8)).save(path)
-            truth = read_food_mask(path, (3, 2))
-        self.assertEqual(truth.tolist(), [[False, False, True], [True, False, True]])
-        self.assertIsNone(read_food_mask(Path(folder) / "missing.png", (3, 2)))
-        prediction = np.array([[False, True, True], [True, False, False]])
-        self.assertAlmostEqual(dice(prediction, truth), 2 * 2 / (3 + 3))
+            Image.fromarray(np.array([[0, 1, 5], [42, 2, 1]], dtype=np.uint8)).save(path)
+            truth = read_tray_mask(path, (3, 2))
+        # Background (also cutlery = 2) → 0, tray → 1, food (5 and up) → 2.
+        self.assertEqual(truth.tolist(), [[0, 1, 2], [2, 0, 1]])
+        self.assertIsNone(read_tray_mask(Path(folder) / "missing.png", (3, 2)))
+        prediction = np.array([[0, 2, 2], [2, 0, 1]])
+        self.assertAlmostEqual(dice(prediction == 2, truth == 2), 2 * 2 / (3 + 2))
         self.assertEqual(dice(np.zeros((2, 2), bool), np.zeros((2, 2), bool)), 1.0)
+        classes = ["background", "tray", "food"]
+        scores = class_dice(prediction, truth, classes)
+        self.assertEqual(list(scores), classes)
+        for name, expected in zip(classes, (1.0, 2 * 1 / (1 + 2), 0.8)):
+            self.assertAlmostEqual(scores[name], expected)
         image = Image.new("RGB", (3, 2))
-        self.assertEqual(show_segmentation(image, prediction, truth).mode, "RGB")
-        self.assertEqual(show_segmentation(image, prediction).mode, "RGB")
+        self.assertEqual(show_segmentation(image, prediction, classes, truth).mode, "RGB")
+        self.assertEqual(show_segmentation(image, prediction, classes).mode, "RGB")
 
     def test_registry_rejects_duplicate_ids(self) -> None:
         with self.assertRaises(ValueError):

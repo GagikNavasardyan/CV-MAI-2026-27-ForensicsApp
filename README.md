@@ -77,9 +77,10 @@ come from and keep paths configurable.
 2. Install the ONNX exporter in the `.venv` (only the notebook needs it):  
    `uv pip install --python .venv/Scripts/python.exe onnx onnxscript`
 3. Run [notebooks/set11_1_train_unet.ipynb](notebooks/set11_1_train_unet.ipynb) with the `.venv` kernel (about a minute  
-   on a laptop GPU). It trains a small U-Net on a binary task, food vs. not food (mask classes from 5 on are food),  
-   and saves `tray_food_unet.pt`, `tray_food_unet.onnx` and `tray_food_unet_passport.json` in `models/`.
-4. In the app, open a tray image and choose **Deep learning → U-Net segmentation**. It shows the original image, the  
-   segmentation mask and the mask overlaid on the image; on a dataset image (`XTest/<name>.jpg`) it also reads the  
-   mask (`yTest/<name>.png`) and shows the ground truth and the Dice coefficient. The **Threshold** sets the food  
-   probability above which a pixel is food.
+   on a laptop GPU). It trains a small U-Net on 3 classes: background (mask classes 0, 2, 3, 4: background, cutlery,  
+   form, straw), tray (mask class 1) and food (mask classes from 5 on), and saves `tray_food_unet.pt`,  
+   `tray_food_unet.onnx` and `tray_food_unet_passport.json` in `models/`.
+4. In the app, open a tray image and choose **Deep learning → U-Net segmentation**. Each pixel takes the most probable  
+   class. It shows the original image, the segmentation mask and the mask overlaid on the image; on a dataset image  
+   (`XTest/<name>.jpg`) it also reads the mask (`yTest/<name>.png`) and shows the ground truth and the Dice  
+   coefficient of each class.
